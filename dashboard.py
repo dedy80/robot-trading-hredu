@@ -16,6 +16,7 @@ from robot.grafik import grafik_backtest, grafik_live
 from robot.paper import PaperTrader, wib_detik
 from robot import strategi
 from robot import analisis_ai
+from robot import simulasi_live_web as lw
 
 st.set_page_config(page_title="Robot Trading Simulasi HRedu", page_icon="📈", layout="wide")
 st.markdown("<style>[data-testid='stMetricValue']{font-size:1.45rem}"
@@ -90,10 +91,123 @@ def panel_asisten_ai(ringkasan: dict, awalan: str):
 dasar = muat_parameter()
 st.sidebar.title("📈 Robot Simulasi HRedu")
 st.sidebar.error("SIMULASI SAJA — tanpa uang sungguhan. Mode Indodax tanpa API key; mode Binance memakai key khusus TESTNET.")
-mode_awal = st.query_params.get("mode", "backtest" if DI_CLOUD else "live")
-PILIHAN_MODE = ["Paper trading (harga live)", "Backtest (data masa lalu)", "Binance Testnet (uang simulasi)"]
+mode_awal = st.query_params.get("mode", "simulasi" if DI_CLOUD else "live")
+MODE_SIMULASI = "Simulasi Live (Indodax & Binance)"
+PILIHAN_MODE = [MODE_SIMULASI, "Paper trading (harga live)", "Backtest (data masa lalu)", "Binance Testnet (uang simulasi)"]
 mode = st.sidebar.radio("Pilih mode", PILIHAN_MODE,
-                        index={"live": 0, "backtest": 1, "binance": 2}.get(mode_awal, 0))
+                        index={"simulasi": 0, "live": 1, "backtest": 2, "binance": 3}.get(mode_awal, 0),
+                        help="Simulasi Live (Indodax & Binance) bisa langsung dipakai di Web App/HP tanpa API key.")
+INFO_CLOUD = ("Mode ini membutuhkan robot yang berjalan terus di komputer lokal, jadi tidak tersedia penuh di Web App. "
+              "Gunakan mode **Simulasi Live (Indodax & Binance)** di menu samping untuk mencoba trading simulasi dengan harga live.")
+
+# ------------------------------------------------------------------ SIMULASI LIVE (Indodax & Binance) - Web App
+if mode == MODE_SIMULASI:
+    st.sidebar.success("Mode ini 100% simulasi saldo virtual — tanpa API key, tanpa akun uang asli.")
+    st.sidebar.subheader("Parameter simulasi (bisa diubah)")
+    bursa = st.sidebar.radio("Pilih bursa", lw.DAFTAR_BURSA, key="live_bursa")
+    bw = lw.BAWAAN[bursa]
+    mu = bw["mata_uang"]
+    kb = "idr" if mu == "Rp" else "usdt"          # kunci widget terpisah per bursa (satuan berbeda)
+    pasangan_l = st.sidebar.selectbox("Pasangan koin", lw.PASANGAN[bursa], key=f"live_pair_{kb}")
+    if mu == "Rp":
+        saldo_l = st.sidebar.number_input("Saldo awal (Rp)", 100_000, 10_000_000_000, int(bw["saldo_awal"]), 500_000, key="live_saldo_idr")
+        beli_l = st.sidebar.number_input("Ukuran order awal (Rp)", 10_000, 1_000_000_000, int(bw["beli_awal"]), 50_000, key="live_beli_idr")
+    else:
+        saldo_l = st.sidebar.number_input("Saldo awal (USDT)", 10.0, 10_000_000.0, float(bw["saldo_awal"]), 100.0, key="live_saldo_usdt")
+        beli_l = st.sidebar.number_input("Ukuran order awal (USDT)", 5.0, 1_000_000.0, float(bw["beli_awal"]), 10.0, key="live_beli_usdt")
+    jarak_l = st.sidebar.number_input("Jarak step (% turun dari beli terakhir)", 0.01, 50.0, 2.0, 0.25, key=f"live_jarak_{kb}")
+    maks_l = st.sidebar.number_input("Maks step tambahan (BATAS)", 0, 30, 5, 1, key=f"live_maks_{kb}")
+    tp_l = st.sidebar.number_input("Take profit (% di atas harga rata-rata)", 0.05, 50.0, 1.5, 0.25, key=f"live_tp_{kb}")
+    sl_l = st.sidebar.number_input("Stop loss (% di bawah harga rata-rata)", 0.05, 90.0, 8.0, 0.5, key=f"live_sl_{kb}")
+    with st.sidebar.expander("Fee & pengali (lanjutan)"):
+        pengali_l = st.number_input("Pengali ukuran beli per step", 1.0, 3.0, 1.0, 0.1, key=f"live_pengali_{kb}")
+        feeb_l = st.number_input("Fee beli (%)", 0.0, 5.0, float(bw["fee_beli_persen"]), 0.01, format="%.4f", key=f"live_feeb_{kb}")
+        feej_l = st.number_input("Fee jual (%)", 0.0, 5.0, float(bw["fee_jual_persen"]), 0.01, format="%.4f", key=f"live_feej_{kb}")
+    parameter_l = dict(saldo_awal=float(saldo_l), beli_awal=float(beli_l), jarak_step_persen=float(jarak_l),
+                       maks_step_tambahan=int(maks_l), take_profit_persen=float(tp_l), stop_loss_persen=float(sl_l),
+                       pengali_ukuran=float(pengali_l), fee_beli_persen=float(feeb_l), fee_jual_persen=float(feej_l))
+
+    # sesi per pengunjung (dict di session_state, tidak menulis file di server)
+    def _reset_live():
+        st.session_state.live_sesi = None      # dibuat ulang (saldo & riwayat kembali awal) pada run berikutnya
+        st.session_state.live_auto = False
+
+    st.session_state.setdefault("live_auto", False)
+    sesi = st.session_state.get("live_sesi")
+    if sesi is None or sesi["bursa"] != bursa or sesi["pasangan"] != pasangan_l:
+        sesi = lw.buat_sesi(bursa, pasangan_l, **parameter_l)
+        st.session_state.live_sesi = sesi
+        st.session_state.live_auto = False
+    else:
+        lw.perbarui_parameter(sesi, **parameter_l)
+    for w in lw.validasi_sesi(sesi):
+        st.sidebar.warning(w)
+    st.sidebar.caption(f"Modal maksimal jika semua step terpakai: **{lw.format_uang(sesi['p'].modal_maksimal(), mu)}** "
+                       f"({sesi['p'].modal_maksimal() / sesi['p'].saldo_awal * 100:.0f}% dari saldo)")
+
+    st.title("Simulasi Live — Indodax & Binance")
+    st.success("✅ " + lw.CATATAN_SIMULASI)
+    st.caption("LKP HRedu Global Mandiri · Keputusan beli/jual 100% berbasis aturan (rule-based) · "
+               "Bukan nasihat investasi · Tidak menjamin untung")
+
+    c1, c2, c3, c4 = st.columns([1.6, 1.2, 1.2, 1.4])
+    if c1.button("📥 Ambil Harga Live (+1 Tick)", width="stretch", type="primary", key="live_btn_tick"):
+        lw.ambil_dan_proses(sesi)
+    auto = c2.toggle("Auto-Refresh Live", key="live_auto",
+                     help="Mengambil harga otomatis selama halaman ini dibuka.")
+    detik_l = c3.selectbox("Setiap", [5, 10, 30], index=1, format_func=lambda x: f"{x} detik", key="live_detik",
+                           label_visibility="collapsed")
+    c4.button("🔄 Reset Simulasi", width="stretch", key="live_btn_reset", on_click=_reset_live)
+
+    @st.fragment(run_every=detik_l if auto else None)
+    def panel_live():
+        sesi = st.session_state.live_sesi
+        # auto-refresh: ambil harga hanya jika sudah lewat interval (mencegah tick ganda setelah klik tombol)
+        if st.session_state.get("live_auto") and time.time() - sesi["tick_epoch"] >= detik_l * 0.9:
+            lw.ambil_dan_proses(sesi)
+        r = lw.ringkasan_live(sesi)
+        f = lambda x: lw.format_uang(x, mu)
+        if sesi["error"]:
+            st.warning(f"{sesi['error']}. Coba tekan tombol lagi sebentar lagi; saldo & riwayat simulasi tetap aman.")
+        if r["tick_ke"] == 0:
+            st.info("Tekan **📥 Ambil Harga Live (+1 Tick)** atau aktifkan **Auto-Refresh Live** untuk mulai. "
+                    "Setiap tick = 1 siklus evaluasi aturan robot.")
+        status = "🟢 AUTO-REFRESH AKTIF" if st.session_state.get("live_auto") else "⏸ Manual"
+        st.subheader(f"{sesi['pasangan'].upper()} · {sesi['bursa']} · {status}")
+        m = st.columns(4)
+        m[0].metric("Harga Live", f(r["harga"]) if r["harga"] else "—", help=f"Sumber: {r['sumber'] or '-'}")
+        m[0].caption(f"Sumber: {r['sumber'] or '-'} · {sesi['waktu_terakhir'][-8:] or '--:--:--'} WIB · tick ke-{r['tick_ke']}")
+        m[1].metric("Saldo Kas", f(r["saldo"]))
+        m[2].metric("Posisi & Step", f"{r['step_dipakai']} / {r['step_maks']}",
+                    f"{r['koin']:.8g} koin" if r["koin"] > 0 else "tanpa posisi", delta_color="off")
+        m[3].metric("Total Nilai Aset", f(r["nilai_aset"]), f"{f(r['untung_rugi'])} ({pct(r['untung_rugi_persen'], 3)})")
+        n = st.columns(5)
+        tg = r["target"]
+        n[0].metric("Harga rata-rata", f(r["harga_rata2"]) if r["koin"] > 0 else "—")
+        n[1].metric("Beli berikut di", f(tg["beli_berikut"]) if tg["beli_berikut"] else "—")
+        n[2].metric("Take profit di", f(tg["take_profit"]) if tg["take_profit"] else "—")
+        n[3].metric("Stop loss di", f(tg["stop_loss"]) if tg["stop_loss"] else "—")
+        n[4].metric("U/R terealisasi · floating", f"{f(r['untung_rugi_terealisasi'])} · {f(r['untung_rugi_floating'])}")
+        if len(sesi["riwayat_harga"]) >= 2:
+            ts0 = sesi["riwayat_harga"][0][0]
+            st.pyplot(grafik_live(sesi["riwayat_harga"], [dict(t) for t in sesi["transaksi"] if t["waktu"] >= ts0],
+                                  sesi["riwayat_avg"], f"Harga live {sesi['pasangan'].upper()} — {sesi['sumber']} (▲ beli, ▼ jual TP, ✖ jual SL)"),
+                      clear_figure=True)
+        elif r["tick_ke"] >= 1:
+            st.caption("Ambil minimal 2 tick untuk menampilkan grafik pergerakan harga.")
+        st.markdown("**Riwayat transaksi simulasi**")
+        if sesi["transaksi"]:
+            t = pd.DataFrame(sesi["transaksi"][::-1])
+            t = t.rename(columns={"koin": "jumlah_koin", "rupiah": "nilai"})
+            st.dataframe(t[["waktu_wib", "aksi", "alasan", "harga", "jumlah_koin", "nilai", "fee", "step", "harga_rata2", "untung_rugi"]],
+                         width="stretch", height=240)
+            st.caption(f"Satuan nilai, fee, dan untung/rugi: {mu}.")
+        else:
+            st.caption("Belum ada transaksi.")
+
+    panel_live()
+    panel_asisten_ai(lw.ringkasan_untuk_ai(st.session_state.live_sesi), "live")
+    st.stop()
 
 # ------------------------------------------------------------------ BINANCE TESTNET (pemantau, tanpa order)
 if mode.startswith("Binance"):
@@ -132,7 +246,8 @@ if mode.startswith("Binance"):
         st.caption("API key Testnet terdeteksi di .env: " + ("ya" if muat_kunci() else "belum"))
         if not os.path.exists(_FS):
             st.info("Belum ada data. Mode ini memantau robot Testnet yang dijalankan di komputer sendiri "
-                    "(5_BINANCE_TESTNET.bat). Di versi Web App, coba mode Backtest atau Paper trading.")
+                    "(5_BINANCE_TESTNET.bat). Di versi Web App, gunakan mode **Simulasi Live (Indodax & Binance)** "
+                    "di menu samping (harga live Binance, saldo virtual, tanpa API key).")
             return
         try:
             with open(_FS, encoding="utf-8") as f:
@@ -263,6 +378,8 @@ if mode.startswith("Backtest"):
     st.stop()
 
 # ------------------------------------------------------------------ PAPER TRADING LIVE
+if DI_CLOUD:
+    st.info(INFO_CLOUD)
 awalan = "dashboard"
 if "bot" not in st.session_state:
     st.session_state.bot = PaperTrader(P, awalan=awalan, **({"folder": FOLDER_SEMENTARA} if DI_CLOUD else {}))

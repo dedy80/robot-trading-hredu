@@ -1,8 +1,8 @@
-"""Menjalankan SEMUA uji otomatis (logika Indodax, Binance Testnet, Asisten Analisis AI, dan - opsional - koneksi publik).
+"""Menjalankan SEMUA uji otomatis (logika Indodax, Binance Testnet, Asisten Analisis AI, Simulasi Live Web App, dan - opsional - koneksi publik).
 Jalankan:  python tes/jalankan_semua_tes.py [--tanpa-internet]"""
 import os, subprocess, sys
 folder = os.path.dirname(os.path.abspath(__file__))
-daftar = ["tes_strategi.py", "tes_binance_testnet.py", "tes_analisis_ai.py", "tes_streamlit_apptest.py"]
+daftar = ["tes_strategi.py", "tes_binance_testnet.py", "tes_analisis_ai.py", "tes_simulasi_live_web.py", "tes_streamlit_apptest.py"]
 if "--tanpa-internet" not in sys.argv:
     daftar.append("tes_koneksi_publik_binance.py")
 gagal = 0

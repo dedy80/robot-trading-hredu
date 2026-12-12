@@ -236,7 +236,18 @@ Dashboard ini siap dipublikasikan sebagai Web App (bisa dibuka dari HP & laptop,
 
 1. Repo GitHub: `dedy80/robot-trading-hredu` (publik; **tanpa** `.env`, API key, atau token).
 2. Buka https://share.streamlit.io/deploy?repository=dedy80/robot-trading-hredu&branch=main&mainModule=dashboard.py , login dengan GitHub, klik **Deploy**.
-3. Di Streamlit Cloud, mode awal = **Backtest** (langsung tampil, tanpa klik). Tombol **Evaluasi Otomatis (Rule-Based Offline)** jalan 100% tanpa secret.
+3. Di Streamlit Cloud, mode awal = **Simulasi Live (Indodax & Binance)** (lihat bagian 11.1); mode **Backtest** tetap tersedia di menu samping. Tombol **Evaluasi Otomatis (Rule-Based Offline)** jalan 100% tanpa secret.
 4. (Opsional) Agar tombol AI aktif: App settings -> **Secrets** -> isi `CLASSAI_API_KEY = "..."` (contoh: `.streamlit/secrets.toml.example`). Urutan pembacaan kunci: environment -> `.env` -> `st.secrets`. Karena aplikasi publik, pengunjung bisa memakai kredit AI Anda; kosongkan Secrets bila tidak mau.
 5. Mode Binance Testnet hanya memantau robot yang berjalan di komputer sendiri, jadi di cloud hanya menampilkan info "belum ada data". **Jangan** memasukkan kunci Binance ke GitHub/Secrets cloud.
 6. File di Streamlit Cloud bersifat sementara (hilang saat app restart/tidur) — wajar untuk demo kelas.
+
+### 11.1 Mode "Simulasi Live (Indodax & Binance)" di Web App
+
+Mode utama Web App: **paper trading live dengan harga asli, saldo 100% virtual**. Tidak terhubung ke akun uang asli dan tidak memerlukan API key.
+
+- **Harga live publik**: Indodax (IDR) dari `https://indodax.com/api/ticker/<pair>` (contoh `btcidr`, `ethidr`, `usdtidr`); Binance (USDT) dari `https://data-api.binance.vision/api/v3/ticker/price` dengan cadangan `https://testnet.binance.vision` (contoh `BTCUSDT`, `ETHUSDT`, `BNBUSDT`, `SOLUSDT`). Alamat Binance ini tidak terkena blokir geografis server Streamlit Cloud (AS).
+- **Mesin 100% rule-based**: memakai `robot/strategi.py` yang sama (averaging, batas step, take profit, stop loss). Satuan otomatis Rp (Indodax; saldo awal bawaan Rp10.000.000, fee Indodax dari config) atau USDT (Binance; saldo awal bawaan 1.000 USDT, fee 0,1% beli & 0,1% jual).
+- **Kontrol**: tombol **Ambil Harga Live (+1 Tick)** (uji satu per satu di kelas), toggle **Auto-Refresh Live** (tiap 5/10/30 detik, hanya jalan selama halaman dibuka), dan tombol **Reset Simulasi**.
+- **Tampilan**: kartu metrik (harga live + sumber, saldo kas, posisi & step, total nilai aset & untung/rugi, terealisasi vs floating), grafik harga dengan penanda beli/jual, tabel riwayat transaksi, dan panel **Asisten Analisis AI & Evaluasi Rule-Based**.
+- **Terisolasi per pengunjung**: status disimpan sebagai dict di `st.session_state`; tidak ada file bersama yang ditulis di server (hilang saat halaman ditutup/refresh). Kodenya di `robot/simulasi_live_web.py`; uji: `tes/tes_simulasi_live_web.py` dan bagian mode Simulasi Live di `tes/tes_streamlit_apptest.py`.
+- Mode **Paper trading** dan **Binance Testnet** butuh robot yang berjalan terus di PC lokal, sehingga di Web App hanya menampilkan info yang mengarahkan ke mode Simulasi Live.
