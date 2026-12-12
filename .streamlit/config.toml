@@ -1,0 +1,13 @@
+# Tema HRedu (navy + oranye) - nyaman dibaca di HP & laptop
+[theme]
+base = "light"
+primaryColor = "#F47B20"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF2F9"
+textColor = "#0B2447"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = true

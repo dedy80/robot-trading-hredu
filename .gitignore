@@ -1,0 +1,27 @@
+# Rahasia & berkas lokal - JANGAN di-commit
+.env
+*.env
+!.env.example
+.streamlit/secrets.toml
+secrets.toml
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/
+robot-trading-hredu.zip
+*.zip
+STOP_ROBOT.txt
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.bak
+# Hasil robot lokal (dibuat otomatis saat dijalankan)
+hasil/state_binance_testnet.json
+hasil/log_binance_testnet.csv
+hasil/_dashboard_backtest.png
+hasil/dashboard_*
+hasil/paper_*
+hasil/uji_paper_*

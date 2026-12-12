@@ -1,0 +1,20 @@
+==============================================================
+HASIL BACKTEST BTCIDR  (SIMULASI, bukan uang sungguhan)
+==============================================================
+Periode data      : 2025-12-09 14:00 s/d 2026-12-09 14:00 WIB (8761 candle 60 menit)
+Harga awal -> akhir: Rp1.511.646.000 -> Rp887.487.000 (-41,29%)
+Saldo awal        : Rp10.000.000
+Nilai akhir       : Rp9.900.871  (posisi terbuka dihitung dijual, sudah kena fee)
+Untung/Rugi       : Rp-99.129 (-0,99%)
+  - terealisasi   : Rp-105.356 (dari siklus yang sudah ditutup)
+Jumlah transaksi  : 358 (beli 240, jual 118)
+Siklus selesai    : 118 (take profit 110, stop loss 8)
+Step tertinggi    : 6 dari maksimal 6
+Drawdown maksimum : 7,85% (turun terdalam dari puncak nilai akun)
+Total fee         : Rp756.103
+Posisi akhir      : MASIH TERBUKA
+Pembanding        : beli lalu tahan Rp3.000.000 = Rp-1.249.812 (-41,66%)
+==============================================================
+Catatan: hasil masa lalu TIDAK menjamin hasil masa depan.
+
+Parameter: {'pasangan': 'btcidr', 'saldo_awal': 10000000, 'beli_awal': 500000, 'jarak_step_persen': 2.0, 'pengali_ukuran': 1.0, 'maks_step_tambahan': 5, 'take_profit_persen': 1.5, 'stop_loss_persen': 8.0, 'jeda_setelah_stop_loss_jam': 24, 'fee_beli_persen': 0.2111, 'fee_jual_persen': 0.4211, 'min_order': 25000, 'lama_hari': 365, 'interval_menit': 60, 'interval_detik': 30}
